@@ -48,6 +48,61 @@ export default function App() {
   const [cart, setCart] = useState([]);
   const [toast, setToast] = useState({ msg: '', type: 'info', visible: false });
   const toastTimer = useRef(null);
+  const spotRef = useRef(null);
+
+  // ── Colorful cursor spotlight that follows the mouse around the whole app ──
+  useEffect(() => {
+    const el = spotRef.current;
+    if (!el) return;
+    const colors = ['0,230,118', '0,176,255', '255,214,0', '224,64,251', '255,145,0'];
+    let hueIdx = 0;
+    let raf = null;
+    function onMove(e) {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        el.style.background = `radial-gradient(500px circle at ${e.clientX}px ${e.clientY}px, rgba(${colors[hueIdx]},0.16), rgba(${colors[(hueIdx + 2) % colors.length]},0.06) 35%, transparent 65%)`;
+        raf = null;
+      });
+    }
+    const cycler = setInterval(() => { hueIdx = (hueIdx + 1) % colors.length; }, 2200);
+    window.addEventListener('mousemove', onMove);
+    return () => { window.removeEventListener('mousemove', onMove); clearInterval(cycler); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+
+  // ── 3D tilt-on-hover for cards — follows the cursor for a playful, interactive feel ──
+  function handleCardTilt(e) {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const rotateY = (px - 0.5) * 6;
+    const rotateX = (0.5 - py) * 6;
+    el.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-4px)`;
+    el.style.setProperty('--glow-x', `${px * 100}%`);
+    el.style.setProperty('--glow-y', `${py * 100}%`);
+  }
+  function resetCardTilt(e) {
+    e.currentTarget.style.transform = 'perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0)';
+  }
+
+  // ── Sparkle burst on click for buttons — small, entertaining, non-blocking ──
+  function spawnSparkles(e) {
+    const emojis = ['✨', '🌾', '💫', '⭐'];
+    const originX = e.clientX, originY = e.clientY;
+    for (let i = 0; i < 6; i++) {
+      const s = document.createElement('span');
+      s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+      const angle = (Math.PI * 2 * i) / 6 + Math.random() * 0.6;
+      const dist = 40 + Math.random() * 40;
+      s.style.cssText = `position:fixed;left:${originX}px;top:${originY}px;font-size:${14 + Math.random() * 10}px;pointer-events:none;z-index:99998;transition:transform 0.7s cubic-bezier(.2,.8,.2,1),opacity 0.7s ease;opacity:1;`;
+      document.body.appendChild(s);
+      requestAnimationFrame(() => {
+        s.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist - 20}px) rotate(${Math.random() * 180 - 90}deg)`;
+        s.style.opacity = '0';
+      });
+      setTimeout(() => s.remove(), 750);
+    }
+  }
 
   const [custName, setCustName] = useState('');
   const [custPhone, setCustPhone] = useState('');
@@ -278,8 +333,18 @@ export default function App() {
           @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
           @keyframes pulse-glow { 0%,100%{opacity:0.6} 50%{opacity:1} }
           @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+          @keyframes drift { 0%{transform:translateY(0) rotate(0deg);} 100%{transform:translateY(-115vh) rotate(25deg);} }
+          @keyframes wiggle { 0%,100%{transform:rotate(0deg)} 25%{transform:rotate(-4deg)} 75%{transform:rotate(4deg)} }
           .fade-in { animation: fadeInUp 0.4s ease forwards; }
           video { object-fit: cover; }
+          .card-hover { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; will-change: transform; }
+          .card-hover:hover { border-color: rgba(0,230,118,0.35) !important; box-shadow: 0 16px 50px rgba(0,230,118,0.12), 0 8px 40px rgba(0,0,0,0.35) !important; }
+          .action-btn { position: relative; overflow: hidden; }
+          .action-btn:hover { transform: translateY(-3px) scale(1.03) !important; box-shadow: 0 10px 30px rgba(0,230,118,0.35) !important; filter: brightness(1.08); }
+          .action-btn:active { transform: translateY(-1px) scale(0.98) !important; }
+          .tab-btn:hover { animation: wiggle 0.4s ease; }
+          .glow-icon:hover { transform: scale(1.15) rotate(-6deg); transition: transform 0.2s ease; box-shadow: 0 0 25px currentColor; }
+          tr:hover { background: rgba(0,230,118,0.03) !important; }
         `}</style>
       </Head>
 
@@ -288,16 +353,33 @@ export default function App() {
         {/* ── VIDEO BACKGROUND ── */}
         <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 0 }}>
           <video autoPlay muted loop playsInline
-            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.18 }}>
+            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.42 }}>
             <source src="https://videos.pexels.com/video-files/3571264/3571264-uhd_2560_1440_25fps.mp4" type="video/mp4" />
           </video>
           {/* Deep gradient overlay */}
-          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, #020d18 0%, #041525 40%, #051e14 70%, #020d18 100%)' }} />
-          {/* Ambient orbs */}
-          <div style={{ position: 'absolute', top: '10%', left: '5%', width: 400, height: 400, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,176,155,0.12) 0%, transparent 70%)', filter: 'blur(40px)', animation: 'float 8s ease-in-out infinite' }} />
-          <div style={{ position: 'absolute', bottom: '20%', right: '10%', width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,230,118,0.08) 0%, transparent 70%)', filter: 'blur(40px)', animation: 'float 10s ease-in-out infinite 2s' }} />
-          <div style={{ position: 'absolute', top: '50%', left: '50%', width: 500, height: 500, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,176,255,0.05) 0%, transparent 70%)', filter: 'blur(60px)', transform: 'translate(-50%,-50%)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(135deg, rgba(2,13,24,0.72) 0%, rgba(4,21,37,0.62) 40%, rgba(5,30,20,0.68) 70%, rgba(2,13,24,0.8) 100%)' }} />
+          {/* Ambient orbs — colorful & lively */}
+          <div style={{ position: 'absolute', top: '10%', left: '5%', width: 400, height: 400, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,230,118,0.20) 0%, transparent 70%)', filter: 'blur(40px)', animation: 'float 8s ease-in-out infinite' }} />
+          <div style={{ position: 'absolute', bottom: '20%', right: '10%', width: 300, height: 300, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,214,0,0.16) 0%, transparent 70%)', filter: 'blur(40px)', animation: 'float 10s ease-in-out infinite 2s' }} />
+          <div style={{ position: 'absolute', top: '50%', left: '50%', width: 500, height: 500, borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,176,255,0.10) 0%, transparent 70%)', filter: 'blur(60px)', transform: 'translate(-50%,-50%)' }} />
+          <div style={{ position: 'absolute', top: '65%', left: '15%', width: 260, height: 260, borderRadius: '50%', background: 'radial-gradient(circle, rgba(224,64,251,0.14) 0%, transparent 70%)', filter: 'blur(45px)', animation: 'float 9s ease-in-out infinite 1s' }} />
+          <div style={{ position: 'absolute', top: '8%', right: '20%', width: 220, height: 220, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,145,0,0.16) 0%, transparent 70%)', filter: 'blur(38px)', animation: 'float 7s ease-in-out infinite 3s' }} />
+
+          {/* Drifting farm emoji particles for a lively, playful feel */}
+          <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+            {['🌾','🐄','🚜','🌿','🐄','🌾','🌻','🚜'].map((emoji, i) => (
+              <span key={i} style={{
+                position: 'absolute', left: `${(i * 13 + 5) % 100}%`, bottom: -60,
+                fontSize: 22 + (i % 3) * 8, opacity: 0.35,
+                animation: `drift ${14 + (i % 5) * 3}s linear infinite`,
+                animationDelay: `${i * 1.7}s`, filter: 'blur(0.3px)',
+              }}>{emoji}</span>
+            ))}
+          </div>
         </div>
+
+        {/* ── CURSOR SPOTLIGHT — colorful glow that follows the mouse ── */}
+        <div ref={spotRef} style={{ position: 'fixed', inset: 0, zIndex: 2, pointerEvents: 'none', mixBlendMode: 'screen' }} />
 
         <div style={{ position: 'relative', zIndex: 1 }}>
           <Toast msg={toast.msg} type={toast.type} visible={toast.visible} />
@@ -333,8 +415,8 @@ export default function App() {
                 </div>
                 <p style={{ textAlign: 'center', color: C.green, fontSize: 13, margin: '14px 0 0', opacity: 0.8 }}>📱 SMS confirmation sent to customer</p>
                 <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
-                  <button className="action-btn" style={{ ...btn('linear-gradient(135deg,#00e676,#00b09b)', '#0f2027'), flex: 1, marginTop: 0 }} onClick={() => { generateInvoicePDF(invoiceData); closeInvoice(); }}>🖨️ Print / Save PDF</button>
-                  <button className="action-btn" style={{ ...btn('rgba(255,255,255,0.08)'), flex: 1, marginTop: 0 }} onClick={closeInvoice}>✕ Close</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={{ ...btn('linear-gradient(135deg,#00e676,#00b09b)', '#0f2027'), flex: 1, marginTop: 0 }} onClick={() => { generateInvoicePDF(invoiceData); closeInvoice(); }}>🖨️ Print / Save PDF</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={{ ...btn('rgba(255,255,255,0.08)'), flex: 1, marginTop: 0 }} onClick={closeInvoice}>✕ Close</button>
                 </div>
               </div>
             </div>
@@ -351,8 +433,8 @@ export default function App() {
                 <label style={lbl}>Sacks to Add</label>
                 <input style={inp} type="number" min="1" value={restockQty} onChange={e => setRestockQty(parseInt(e.target.value, 10))} />
                 <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
-                  <button className="action-btn" style={{ ...btn('linear-gradient(135deg,#00b0ff,#0091ea)'), flex: 1, marginTop: 0 }} onClick={confirmRestock}>✅ Add Stock</button>
-                  <button className="action-btn" style={{ ...btn('rgba(255,255,255,0.08)'), flex: 1, marginTop: 0 }} onClick={() => setRestockModal(false)}>Cancel</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={{ ...btn('linear-gradient(135deg,#00b0ff,#0091ea)'), flex: 1, marginTop: 0 }} onClick={confirmRestock}>✅ Add Stock</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={{ ...btn('rgba(255,255,255,0.08)'), flex: 1, marginTop: 0 }} onClick={() => setRestockModal(false)}>Cancel</button>
                 </div>
               </div>
             </div>
@@ -361,7 +443,7 @@ export default function App() {
           {/* ── NAVBAR ── */}
           <nav style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 40px', height: 72, background: 'rgba(2,13,24,0.7)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.06)', position: 'sticky', top: 0, zIndex: 100 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <div style={{ width: 42, height: 42, borderRadius: 12, background: 'linear-gradient(135deg,#00e676,#00b09b)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, boxShadow: '0 4px 20px rgba(0,230,118,0.3)' }}>🌾</div>
+              <div className="glow-icon" style={{ width: 42, height: 42, borderRadius: 12, background: 'linear-gradient(135deg,#00e676,#00b09b)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, boxShadow: '0 4px 20px rgba(0,230,118,0.3)' }}>🌾</div>
               <div>
                 <div style={{ fontSize: 18, fontWeight: 900, background: 'linear-gradient(135deg,#00e676,#00b09b,#00b0ff)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.3px' }}>Amuthan Cattle Feeds</div>
                 <div style={{ fontSize: 11, color: C.muted, letterSpacing: '1px', textTransform: 'uppercase' }}>Enterprise Dashboard</div>
@@ -391,9 +473,9 @@ export default function App() {
             {/* BILLING */}
             {activeTab === 'billing' && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 28 }}>
-                <div style={card}>
+                <div className="card-hover" style={card} onMouseMove={handleCardTilt} onMouseLeave={resetCardTilt}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24 }}>
-                    <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#ff9100,#ff6d00)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>🧾</div>
+                    <div className="glow-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#ff9100,#ff6d00)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>🧾</div>
                     <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>New Bill</h2>
                   </div>
                   <label style={lbl}>📱 Mobile Number</label>
@@ -416,13 +498,13 @@ export default function App() {
                   </select>
                   <label style={lbl}>📦 Quantity (Sacks)</label>
                   <input style={inp} type="number" min="1" value={qty} onChange={e => setQty(parseInt(e.target.value, 10))} />
-                  <button className="action-btn" style={btn('linear-gradient(135deg,#ff9100,#ff6d00)')} onClick={addToCart}>⚡ Add to Cart</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={btn('linear-gradient(135deg,#ff9100,#ff6d00)')} onClick={addToCart}>⚡ Add to Cart</button>
                 </div>
 
-                <div style={card}>
+                <div className="card-hover" style={card} onMouseMove={handleCardTilt} onMouseLeave={resetCardTilt}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#00e676,#00b09b)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>🛒</div>
+                      <div className="glow-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#00e676,#00b09b)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>🛒</div>
                       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Cart</h2>
                     </div>
                     {cart.length > 0 && <span style={{ background: 'rgba(255,145,0,0.15)', color: C.amber, padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>{cart.length} items</span>}
@@ -450,7 +532,7 @@ export default function App() {
                     <span style={{ fontWeight: 700, fontSize: 15 }}>Net Total</span>
                     <span style={{ color: C.green, fontWeight: 900, fontSize: 28 }}>Rs.{cartTotal.toFixed(2)}</span>
                   </div>
-                  <button className="action-btn" style={btn('linear-gradient(135deg,#00e676,#00b09b)', '#020d18')} onClick={checkout}>🧾 Generate Bill + Send SMS</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={btn('linear-gradient(135deg,#00e676,#00b09b)', '#020d18')} onClick={checkout}>🧾 Generate Bill + Send SMS</button>
                   <p style={{ textAlign: 'center', color: C.muted, fontSize: 12, marginTop: 10 }}>📱 Instant SMS sent via Amuthan Cattle Feeds</p>
                 </div>
               </div>
@@ -459,9 +541,9 @@ export default function App() {
             {/* WAREHOUSE */}
             {activeTab === 'warehouse' && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: 28 }}>
-                <div style={card}>
+                <div className="card-hover" style={card} onMouseMove={handleCardTilt} onMouseLeave={resetCardTilt}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24 }}>
-                    <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#00e676,#00b09b)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>➕</div>
+                    <div className="glow-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#00e676,#00b09b)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>➕</div>
                     <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Add Feed Brand</h2>
                   </div>
                   <label style={lbl}>Brand / Product Name</label>
@@ -470,14 +552,14 @@ export default function App() {
                   <input style={inp} type="number" placeholder="e.g. 100" min="0" value={newStock} onChange={e => setNewStock(e.target.value)} />
                   <label style={lbl}>Selling Price Per Sack (Rs.)</label>
                   <input style={inp} type="number" placeholder="e.g. 850" min="0.01" step="0.01" value={newPrice} onChange={e => setNewPrice(e.target.value)} />
-                  <button className="action-btn" style={btn('linear-gradient(135deg,#00e676,#00b09b)', '#020d18')} onClick={submitNewProduct}>🚀 Deploy to Storefront</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={btn('linear-gradient(135deg,#00e676,#00b09b)', '#020d18')} onClick={submitNewProduct}>🚀 Deploy to Storefront</button>
                   {addError && <div style={{ color: C.red, marginTop: 12, fontSize: 13, background: 'rgba(255,82,82,0.08)', padding: '10px 14px', borderRadius: 8, border: '1px solid rgba(255,82,82,0.2)' }}>{addError}</div>}
                 </div>
 
-                <div style={card}>
+                <div className="card-hover" style={card} onMouseMove={handleCardTilt} onMouseLeave={resetCardTilt}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#00b0ff,#0091ea)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>📦</div>
+                      <div className="glow-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#00b0ff,#0091ea)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>📦</div>
                       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Inventory</h2>
                     </div>
                     <span style={{ background: 'rgba(0,176,255,0.1)', color: C.blue, padding: '5px 14px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>{products.length} products</span>
@@ -516,10 +598,10 @@ export default function App() {
 
             {/* ANALYTICS */}
             {activeTab === 'analytics' && (
-              <div style={card}>
+              <div className="card-hover" style={card} onMouseMove={handleCardTilt} onMouseLeave={resetCardTilt}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#e040fb,#aa00ff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>📊</div>
+                    <div className="glow-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#e040fb,#aa00ff)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>📊</div>
                     <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Sales Analytics</h2>
                   </div>
                   <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -528,7 +610,7 @@ export default function App() {
                       <option value="day">Day-Wise</option>
                     </select>
                     {filterMode === 'day' && <input style={{ ...inp, width: 'auto', marginTop: 0 }} type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} />}
-                    <button className="action-btn" style={{ ...btn('linear-gradient(135deg,#e040fb,#aa00ff)'), width: 'auto', marginTop: 0, padding: '12px 22px' }} onClick={loadAnalytics}>Generate</button>
+                    <button className="action-btn" onMouseDown={spawnSparkles} style={{ ...btn('linear-gradient(135deg,#e040fb,#aa00ff)'), width: 'auto', marginTop: 0, padding: '12px 22px' }} onClick={loadAnalytics}>Generate</button>
                   </div>
                 </div>
                 {analyticsSummary && (
@@ -560,16 +642,16 @@ export default function App() {
 
             {/* CRM */}
             {activeTab === 'crm' && (
-              <div style={card}>
+              <div className="card-hover" style={card} onMouseMove={handleCardTilt} onMouseLeave={resetCardTilt}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24 }}>
-                  <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#ffd600,#ff9100)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>👥</div>
+                  <div className="glow-icon" style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg,#ffd600,#ff9100)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>👥</div>
                   <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>Customer CRM</h2>
                 </div>
                 <div style={{ display: 'flex', gap: 12, marginBottom: 24, flexWrap: 'wrap' }}>
                   <input style={{ ...inp, flex: 1, minWidth: 200, marginTop: 0 }} placeholder="Enter mobile number..." maxLength={15}
                     value={crmPhone} onChange={e => setCrmPhone(e.target.value)} onKeyDown={e => e.key === 'Enter' && fetchCRM()} />
-                  <button className="action-btn" style={{ ...btn('linear-gradient(135deg,#00b0ff,#0091ea)'), width: 'auto', marginTop: 0, padding: '12px 22px' }} onClick={fetchCRM}>🔍 Search</button>
-                  <button className="action-btn" style={{ ...btn('linear-gradient(135deg,#ffd600,#ff9100)', '#020d18'), width: 'auto', marginTop: 0, padding: '12px 22px' }} onClick={loadMonthlyReport}>📅 Monthly Report</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={{ ...btn('linear-gradient(135deg,#00b0ff,#0091ea)'), width: 'auto', marginTop: 0, padding: '12px 22px' }} onClick={fetchCRM}>🔍 Search</button>
+                  <button className="action-btn" onMouseDown={spawnSparkles} style={{ ...btn('linear-gradient(135deg,#ffd600,#ff9100)', '#020d18'), width: 'auto', marginTop: 0, padding: '12px 22px' }} onClick={loadMonthlyReport}>📅 Monthly Report</button>
                 </div>
 
                 {crmView === 'list' && (
@@ -643,7 +725,7 @@ export default function App() {
                         </div>
                       )}
                     </div>
-                    <button className="action-btn" style={{ ...btn('rgba(255,255,255,0.05)'), marginTop: 20 }} onClick={() => { setCrmView('list'); setSelectedMonth(null); }}>← Back to Orders</button>
+                    <button className="action-btn" onMouseDown={spawnSparkles} style={{ ...btn('rgba(255,255,255,0.05)'), marginTop: 20 }} onClick={() => { setCrmView('list'); setSelectedMonth(null); }}>← Back to Orders</button>
                   </>
                 )}
               </div>
